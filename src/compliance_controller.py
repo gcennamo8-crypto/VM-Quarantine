@@ -243,8 +243,6 @@ def validate_report(report):
 def check_quarantine_state():
     """
     Controlla tramite Neutron se la VM e' gia' isolata.
-
-    Non tenta connessioni SSH e non modifica la rete.
     """
     conn = quarantine_manager.connect()
 
