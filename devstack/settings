@@ -1,5 +1,8 @@
+define_plugin vm-quarantine
+
 enable_service vm-quarantine
 
+VMQ_RUNTIME_USER=${VMQ_RUNTIME_USER:-}
 VMQ_VM_NAME=${VMQ_VM_NAME:-vm-security-compliance}
 VMQ_IMAGE_NAME=${VMQ_IMAGE_NAME:-debian-13-cloud}
 VMQ_QUARANTINE_GROUP=${VMQ_QUARANTINE_GROUP:-quarantine-sg}

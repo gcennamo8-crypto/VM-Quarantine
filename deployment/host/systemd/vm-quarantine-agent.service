@@ -1,0 +1,13 @@
+[Unit]
+Description=VM Quarantine - Dedicated SSH Agent
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/ssh-agent -D -a %t/vm-quarantine-agent.sock
+ExecStartPre=-/usr/bin/rm -f %t/vm-quarantine-agent.sock
+ExecStopPost=-/usr/bin/rm -f %t/vm-quarantine-agent.sock
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

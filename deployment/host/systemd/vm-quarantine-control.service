@@ -1,0 +1,15 @@
+[Unit]
+Description=VM Quarantine - Horizon Control Service
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=@VMQ_DIR@
+ExecStartPre=-/usr/bin/rm -f /run/vm-quarantine-control/control.sock
+ExecStart=/usr/bin/python3 @VMQ_DIR@/scripts/monitor_control.py
+ExecStopPost=-/usr/bin/rm -f /run/vm-quarantine-control/control.sock
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

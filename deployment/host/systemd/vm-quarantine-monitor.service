@@ -1,0 +1,16 @@
+[Unit]
+Description=VM Quarantine - SSH Compliance Monitoring
+After=network-online.target vm-quarantine-agent.service
+Requires=vm-quarantine-agent.service
+
+[Service]
+Type=simple
+WorkingDirectory=@VMQ_DIR@
+Environment=VMQ_MODE=dry-run
+Environment=VMQ_DEVSTACK_DIR=@DEVSTACK_DIR@
+ExecStart=@VMQ_DIR@/scripts/monitor_loop.sh
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target
