@@ -5,19 +5,33 @@
 
 set -Eeuo pipefail
 
-VM_NAME="vm-security-compliance"
-VM_ID="02952f12-af9a-44f5-87a8-15d3412e599e"
-VM_IP="10.0.0.41"
-VM_USER="debian"
-HOST_USER="tana"
-NETNS="ovnmeta-0faf4f95-583d-4c8b-8ae2-b31b63f29feb"
-SSH_KEY="/home/tana/.ssh/vm-quarantine-key"
-AGENT_SOCK="/run/user/1000/vm-quarantine-agent.sock"
-GUEST_DIR="/home/debian/vm-quarantine-agent"
-GUEST_POLICY_FILE="/etc/ssh/sshd_config.d/00-vm-quarantine.conf"
+BASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+TARGET_VALUES="$(
+    PYTHONPATH="$BASE_DIR/src" python3 -c '
+from target_config import load_target
+c = load_target()
+for key in ("vm_name", "vm_id", "vm_ip", "host_user",
+            "network_namespace", "ssh_key", "ssh_auth_sock"):
+    print(c[key])
+'
+)"
+
+mapfile -t TARGET <<< "$TARGET_VALUES"
+[[ "${#TARGET[@]}" -eq 7 ]] || exit 1
+
+VM_NAME="${TARGET[0]}"
+VM_ID="${TARGET[1]}"
+VM_IP="${TARGET[2]}"
+HOST_USER="${TARGET[3]}"
+NETNS="${TARGET[4]}"
+SSH_KEY="${TARGET[5]}"
+AGENT_SOCK="${TARGET[6]}"
+
 MANAGER="/opt/vm-quarantine/run_manager.sh"
 SERVICE="vm-quarantine-monitor.service"
-HORIZON_URL="http://192.168.141.132/dashboard/project/vm_quarantine/"
+HORIZON_URL="${VMQ_HORIZON_URL:-Horizon > Project > VM Quarantine}"
+
 
 say() { printf '\n%s\n' "$*"; }
 err() { printf 'ERRORE: %s\n' "$*" >&2; }
@@ -26,12 +40,16 @@ pause() { read -r -p 'Premi INVIO per tornare al menu...' _ || true; }
 
 # Non chiediamo mai la passphrase e non mostriamo il contenuto della chiave.
 remote() {
-  sudo -n ip netns exec "$NETNS" \
-    runuser -u "$HOST_USER" -- \
-    env "SSH_AUTH_SOCK=$AGENT_SOCK" \
-    ssh -o BatchMode=yes -o IdentitiesOnly=yes \
-        -o StrictHostKeyChecking=yes -o ConnectTimeout=10 \
-        -i "$SSH_KEY" "${VM_USER}@${VM_IP}" "$@"
+  sudo -n /usr/sbin/ip netns exec "$NETNS" \
+    sudo -n -u "$HOST_USER" env \
+    "SSH_AUTH_SOCK=$AGENT_SOCK" \
+    ssh -i "$SSH_KEY" \
+    -o IdentitiesOnly=yes \
+    -o BatchMode=yes \
+    -o StrictHostKeyChecking=yes \
+    -o ConnectTimeout=10 \
+    "vm-monitor@$VM_IP" \
+    "sudo -n /opt/vm-quarantine-agent/run_agent.sh"
 }
 
 manager_status() { sudo -n "$MANAGER" status; }
@@ -80,7 +98,7 @@ confirm_word() {
 }
 
 read_report() {
-  remote "cd '$GUEST_DIR' && sudo -n python3 src/compliance_agent.py --json"
+  remote
 }
 
 report_status() {
@@ -105,7 +123,7 @@ preflight() {
     return 1
   }
   say 'Test accesso Debian:'
-  remote 'echo SSH_OK; hostname; whoami'
+  read_report
 }
 
 show_report() {
@@ -147,36 +165,18 @@ show_logs_state() {
 # I comandi sudo sono quelli gia' verificati nella demo (tee, sshd, systemctl).
 change_guest_policy() {
   local previous="$1" next="$2"
-  remote "bash -s -- '$previous' '$next'" <<'REMOTE_SCRIPT'
-set -Eeuo pipefail
-previous="$1"
-next="$2"
-policy_file='/etc/ssh/sshd_config.d/00-vm-quarantine.conf'
-[[ "$previous" == 'yes' || "$previous" == 'no' ]] || exit 2
-[[ "$next" == 'yes' || "$next" == 'no' ]] || exit 2
-if [[ ! -f "$policy_file" ]]; then
-  echo 'ERRORE: file della demo non trovato; nessuna modifica eseguita.' >&2
-  exit 1
-fi
-actual="$(cat "$policy_file")"
-if [[ "$actual" != "PermitRootLogin $previous" ]]; then
-  echo "ERRORE: configurazione inattesa: $actual" >&2
-  echo 'Non sovrascrivo un file modificato al di fuori della demo.' >&2
-  exit 1
-fi
-rollback() {
-  printf '%s\n' "$actual" | sudo -n tee "$policy_file" >/dev/null || true
-  sudo -n /usr/sbin/sshd -t && sudo -n systemctl reload ssh || true
-  echo 'Ripristino della configurazione precedente tentato dopo un errore.' >&2
+
+  say "Accedi alla VM Debian come amministratore."
+  say "Modifica il file:"
+  say "sudoedit /etc/ssh/sshd_config.d/00-vm-quarantine.conf"
+  say "Cambia soltanto PermitRootLogin $previous in PermitRootLogin $next"
+  say "Lascia invariate tutte le altre policy."
+  say "Verifica con:"
+  say "sudo /usr/sbin/sshd -t"
+  say "Non ricaricare il servizio SSH."
+  confirm_word 'FATTO' 'Confermi la modifica della configurazione?'
 }
-trap rollback ERR
-printf 'PermitRootLogin %s\n' "$next" | sudo -n tee "$policy_file" >/dev/null
-sudo -n /usr/sbin/sshd -t
-sudo -n systemctl reload ssh
-trap - ERR
-sudo -n /usr/sbin/sshd -T | grep '^permitrootlogin '
-REMOTE_SCRIPT
-}
+
 
 introduce_violation() {
   say '=== SIMULAZIONE DELLA VIOLAZIONE SSH-03 ==='
@@ -193,7 +193,7 @@ introduce_violation() {
     err "La VM non e' COMPLIANT: modifica bloccata."
     return 1
   fi
-  say "ATTENZIONE: PermitRootLogin yes consentira' il login root tramite SSH, se esistono credenziali adatte."
+  say "Simulazione della violazione sul file di configurazione, senza reload SSH."
   say "Questa prova va svolta solo nella VM di laboratorio; la quarantena interrompera' SSH."
   confirm_word 'VERIFICATO' 'Hai verificato la connessione Debian sia funzionante?' || return 1
   confirm_word 'VIOLA' 'Confermi la violazione temporanea SSH-03?' || return 1
