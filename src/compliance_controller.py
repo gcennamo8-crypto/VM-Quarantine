@@ -29,9 +29,9 @@ EXPECTED_VM_ID = "02952f12-af9a-44f5-87a8-15d3412e599e"
 EXPECTED_VM_NAME = "vm-security-compliance"
 
 VM_IP = "10.0.0.41"
-VM_USER = "debian"
+VM_USER = "vm-monitor"
 
-SSH_KEY = "/home/tana/.ssh/vm-quarantine-key"
+SSH_KEY = "/home/tana/.ssh/vm-quarantine-monitor-key"
 
 NETWORK_NAMESPACE = (
     "ovnmeta-0faf4f95-583d-4c8b-8ae2-b31b63f29feb"
@@ -91,8 +91,7 @@ def fetch_report():
         "-o", "ConnectTimeout=10",
         f"{VM_USER}@{VM_IP}",
         (
-            "cd /home/debian/vm-quarantine-agent "
-            "&& sudo -n python3 src/compliance_agent.py --json"
+            "sudo -n /opt/vm-quarantine-agent/run_agent.sh"
         ),
     ]
 
