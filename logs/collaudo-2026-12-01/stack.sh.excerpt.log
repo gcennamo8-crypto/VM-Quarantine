@@ -1,0 +1,10 @@
+VM Quarantine: checking prerequisites
+VM Quarantine: installing dependencies
+VM Quarantine: directory - --apply completato
+VM Quarantine: manager - --apply completato
+VM Quarantine: configuring services and Horizon
+VM Quarantine: configurazione servizi completata
+VM Quarantine: Horizon - --apply completato
+VM Quarantine: starting support services
+VM Quarantine: host installation completed
+VM Quarantine: target setup required before monitoring

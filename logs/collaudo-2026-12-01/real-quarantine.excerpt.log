@@ -1,0 +1,6 @@
+Stato: NON_COMPLIANT
+- SSH-03
+[AZIONE] Richiesta quarantena reale.
+[AZIONE] Operazione di quarantena terminata.
+Evento: QUARANTINE_APPLIED
+[EMAIL] Invio riuscito.

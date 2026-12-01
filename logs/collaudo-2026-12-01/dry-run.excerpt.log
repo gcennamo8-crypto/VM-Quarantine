@@ -1,0 +1,6 @@
+Stato: NON_COMPLIANT
+- SSH-03
+Quarantena richiesta, ma NON applicata.
+[DRY RUN] Nessuna modifica effettuata.
+Evento: SSH_COMPLIANCE_VIOLATION_DRY_RUN
+[EMAIL] Invio riuscito.
