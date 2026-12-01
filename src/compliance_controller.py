@@ -25,17 +25,7 @@ from notification_state import (
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-EXPECTED_VM_ID = "02952f12-af9a-44f5-87a8-15d3412e599e"
-EXPECTED_VM_NAME = "vm-security-compliance"
-
-VM_IP = "10.0.0.41"
-VM_USER = "vm-monitor"
-
-SSH_KEY = "/home/tana/.ssh/vm-quarantine-monitor-key"
-
-NETWORK_NAMESPACE = (
-    "ovnmeta-0faf4f95-583d-4c8b-8ae2-b31b63f29feb"
-)
+from target_config import load_target
 
 POLICY_FILE = BASE_DIR / "config" / "ssh-policies.yaml"
 NOTIFICATION_LOCK = STATE_DIR / ".notification.lock"
@@ -43,6 +33,9 @@ NOTIFICATION_LOCK = STATE_DIR / ".notification.lock"
 
 def fetch_report():
     ssh_auth_sock = os.environ.get("SSH_AUTH_SOCK")
+
+    if ssh_auth_sock != load_target()["ssh_auth_sock"]:
+        raise ValueError("Socket SSH Agent non autorizzato")
 
     if not ssh_auth_sock:
         raise ValueError("SSH Agent non disponibile")
@@ -80,16 +73,16 @@ def fetch_report():
 
     command = [
         "sudo", "-n",
-        "ip", "netns", "exec", NETWORK_NAMESPACE,
-        "sudo", "-n", "-u", "tana",
+        "ip", "netns", "exec", load_target()["network_namespace"],
+        "sudo", "-n", "-u", load_target()["host_user"],
         "env", f"SSH_AUTH_SOCK={ssh_auth_sock}",
         "ssh",
-        "-i", SSH_KEY,
+        "-i", load_target()["ssh_key"],
         "-o", "IdentitiesOnly=yes",
         "-o", "BatchMode=yes",
         "-o", "StrictHostKeyChecking=yes",
         "-o", "ConnectTimeout=10",
-        f"{VM_USER}@{VM_IP}",
+        load_target()["vm_user"] + "@" + load_target()["vm_ip"],
         (
             "sudo -n /opt/vm-quarantine-agent/run_agent.sh"
         ),
@@ -110,10 +103,10 @@ def validate_report(report):
     if not isinstance(report, dict):
         raise ValueError("Report JSON non valido")
 
-    if report.get("vm_id") != EXPECTED_VM_ID:
+    if report.get("vm_id") != load_target()["vm_id"]:
         raise ValueError("UUID della VM non autorizzato")
 
-    if report.get("vm_name") != EXPECTED_VM_NAME:
+    if report.get("vm_name") != load_target()["vm_name"]:
         raise ValueError("Nome VM non corrispondente")
 
     timestamp = report.get("timestamp")
@@ -246,10 +239,10 @@ def check_quarantine_state():
     conn = quarantine_manager.connect()
 
     vm, group, ports = quarantine_manager.get_resources(
-        conn, EXPECTED_VM_ID
+        conn, load_target()["vm_id"]
     )
 
-    if vm.id != EXPECTED_VM_ID:
+    if vm.id != load_target()["vm_id"]:
         raise RuntimeError("Identita' OpenStack inattesa")
 
     if not ports:
@@ -324,7 +317,7 @@ def check_protected_quarantine_state():
 
 
 def execute_quarantine(vm_id, dry_run=True):
-    if vm_id != EXPECTED_VM_ID:
+    if vm_id != load_target()["vm_id"]:
         raise ValueError(
             "Tentativo di quarantena su VM non autorizzata"
         )

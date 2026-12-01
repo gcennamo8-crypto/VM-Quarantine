@@ -6,14 +6,34 @@ import os
 from pathlib import Path
 import openstack
 
-VM_ID = "02952f12-af9a-44f5-87a8-15d3412e599e"
-PORT_ID = "d0b7f99f-3813-44da-a09d-e6a7c61a1add"
-QUARANTINE_SG = "419c86d7-7d25-4954-a3cb-5c5fced4f78f"
-
-BACKUP = Path("/var/lib/vm-quarantine") / f"{VM_ID}.json"
+TARGET_FILE = Path("/etc/vm-quarantine-target.json")
+BACKUP_DIR = Path("/var/lib/vm-quarantine")
 
 
-def get_port(conn):
+def load_target():
+    from uuid import UUID
+    import stat
+
+    with TARGET_FILE.open("r", encoding="utf-8") as file:
+        info = os.fstat(file.fileno())
+
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or info.st_uid != 0
+            or info.st_mode & 0o022
+        ):
+            raise RuntimeError("Configurazione non protetta")
+
+        config = json.load(file)
+
+    return tuple(
+        str(UUID(config[key]))
+        for key in ("vm_id", "port_id", "quarantine_sg")
+    )
+
+
+
+def get_port(conn, VM_ID, PORT_ID):
     port = conn.network.get_port(PORT_ID)
 
     if port is None or port.device_id != VM_ID:
@@ -33,10 +53,14 @@ def main():
     )
     args = parser.parse_args()
 
+    VM_ID, PORT_ID, QUARANTINE_SG = load_target()
+
+    BACKUP = BACKUP_DIR / f"{VM_ID}.json"
+
     conn = openstack.connect()
     conn.authorize()
 
-    port = get_port(conn)
+    port = get_port(conn, VM_ID, PORT_ID)
     current = set(port.security_group_ids or [])
 
     if args.action == "status":
@@ -93,7 +117,7 @@ def main():
             security_groups=[QUARANTINE_SG]
         )
 
-        updated = get_port(conn)
+        updated = get_port(conn, VM_ID, PORT_ID)
         if set(updated.security_group_ids or []) != {QUARANTINE_SG}:
             raise RuntimeError("Isolamento non verificato")
 
@@ -122,7 +146,7 @@ def main():
         security_groups=original
     )
 
-    updated = get_port(conn)
+    updated = get_port(conn, VM_ID, PORT_ID)
     if set(updated.security_group_ids or []) != set(original):
         raise RuntimeError("Ripristino non verificato")
 

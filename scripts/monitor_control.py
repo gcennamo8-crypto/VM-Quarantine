@@ -3,6 +3,7 @@
 
 import json
 import os
+import pwd
 import socket
 import struct
 import subprocess
@@ -14,7 +15,7 @@ SOCKET_PATH = Path(
 )
 
 MONITOR_SERVICE = "vm-quarantine-monitor.service"
-AUTHORIZED_UID = 1001  # Utente stack
+AUTHORIZED_UID = pwd.getpwnam("stack").pw_uid
 
 
 def service_command(action):

@@ -1,5 +1,8 @@
 
 import json
+import os
+import stat
+from uuid import UUID
 import socket
 from pathlib import Path
 
@@ -114,7 +117,29 @@ def monitor_stop(request):
 
 
 
-EXPECTED_VM_ID = "02952f12-af9a-44f5-87a8-15d3412e599e"
+TARGET_FILE = "/etc/vm-quarantine-target.json"
+
+
+def expected_vm_id():
+    fd = os.open(
+        TARGET_FILE,
+        os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    )
+
+    with os.fdopen(fd, "r", encoding="utf-8") as file:
+        info = os.fstat(file.fileno())
+
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or info.st_uid != 0
+            or info.st_mode & 0o022
+        ):
+            raise RuntimeError("Configurazione non protetta")
+
+        config = json.load(file)
+
+    return str(UUID(config["vm_id"]))
+
 
 
 @login_required
@@ -124,7 +149,15 @@ EXPECTED_VM_ID = "02952f12-af9a-44f5-87a8-15d3412e599e"
 def restore_instance(request):
     vm_id = request.POST.get("vm_id")
 
-    if vm_id != EXPECTED_VM_ID:
+    try:
+        authorized_id = expected_vm_id()
+    except (OSError, ValueError, RuntimeError, KeyError, TypeError):
+        return JsonResponse({
+            "success": False,
+            "message": "Configurazione VM non disponibile",
+        }, status=503)
+
+    if vm_id != authorized_id:
         return JsonResponse({
             "success": False,
             "message": "VM non autorizzata",

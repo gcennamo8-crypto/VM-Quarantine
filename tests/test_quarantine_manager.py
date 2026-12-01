@@ -1,0 +1,103 @@
+import importlib.util
+import tempfile
+import unittest
+
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+ROOT = Path(__file__).resolve().parents[1]
+
+spec = importlib.util.spec_from_file_location(
+    "protected_manager",
+    ROOT / "deployment/host/quarantine_manager.py"
+)
+
+manager = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(manager)
+
+
+class TestProtectedManager(unittest.TestCase):
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+
+        self.vm = "vm-test"
+        self.port_id = "port-test"
+        self.original = "sg-original"
+        self.quarantine = "sg-quarantine"
+
+        self.port = SimpleNamespace(
+            device_id=self.vm,
+            is_port_security_enabled=True,
+            security_group_ids=[self.original]
+        )
+
+        self.conn = Mock()
+        self.conn.network.get_port.return_value = self.port
+        self.conn.network.get_security_group.return_value = Mock()
+        self.conn.network.security_group_rules.return_value = []
+
+        def update_port(port_id, security_groups):
+            self.port.security_group_ids = security_groups
+
+        self.conn.network.update_port.side_effect = update_port
+
+        for patcher in (
+            patch.object(manager, "BACKUP_DIR", Path(self.temp.name)),
+            patch.object(manager, "load_target", return_value=(
+                self.vm, self.port_id, self.quarantine
+            )),
+            patch.object(manager.openstack, "connect",
+                         return_value=self.conn)
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def run_action(self, action):
+        with patch("sys.argv", ["manager", action]):
+            manager.main()
+
+    def test_quarantine(self):
+        self.run_action("quarantine")
+
+        self.assertEqual(
+            self.port.security_group_ids,
+            [self.quarantine]
+        )
+        self.assertTrue(
+            (Path(self.temp.name) / "vm-test.json").exists()
+        )
+
+    def test_restore(self):
+        self.run_action("quarantine")
+        self.run_action("restore")
+
+        self.assertEqual(
+            self.port.security_group_ids,
+            [self.original]
+        )
+        self.assertFalse(
+            (Path(self.temp.name) / "vm-test.json").exists()
+        )
+
+    def test_wrong_vm(self):
+        self.port.device_id = "unauthorized-vm"
+
+        with self.assertRaises(RuntimeError):
+            self.run_action("quarantine")
+
+        self.conn.network.update_port.assert_not_called()
+
+    def test_unsafe_security_group(self):
+        self.conn.network.security_group_rules.return_value = [Mock()]
+
+        with self.assertRaises(RuntimeError):
+            self.run_action("quarantine")
+
+        self.conn.network.update_port.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

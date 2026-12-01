@@ -9,7 +9,7 @@ import apprise
 # Percorso unico delle credenziali Gmail.
 # Funziona sia come utente tana sia tramite sudo.
 EMAIL_CONFIG_FILE = Path(
-    "/home/tana/.config/vm-quarantine/email.env"
+    Path.home() / ".config/vm-quarantine/email.env"
 )
 
 

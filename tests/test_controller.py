@@ -19,6 +19,18 @@ REPORT_PATH = (
 class TestController(unittest.TestCase):
 
     def setUp(self):
+        target = {
+            "vm_id": "02952f12-af9a-44f5-87a8-15d3412e599e",
+            "vm_name": "vm-security-compliance",
+        }
+
+        patcher = patch(
+            "compliance_controller.load_target",
+            return_value=target
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
         self.report = copy.deepcopy(
             json.loads(REPORT_PATH.read_text(encoding="utf-8"))
         )

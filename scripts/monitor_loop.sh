@@ -2,13 +2,17 @@
 
 set -e
 
-cd /home/tana/VM-Quarantine || exit 1
+BASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$BASE_DIR" || exit 1
 
 # Caricamento credenziali OpenStack
-source /opt/stack/devstack/openrc demo demo
+source "${VMQ_DEVSTACK_DIR:-/opt/stack/devstack}/openrc" demo demo
 
 # SSH Agent dedicato
-export SSH_AUTH_SOCK=/run/user/1000/vm-quarantine-agent.sock
+SSH_AUTH_SOCK="$(
+    PYTHONPATH="$BASE_DIR/src" "$BASE_DIR/.venv/bin/python" -c     'from target_config import load_target; print(load_target()["ssh_auth_sock"])'
+)"
+export SSH_AUTH_SOCK
 
 echo "[VM QUARANTINE] Monitoraggio avviato"
 
@@ -18,13 +22,13 @@ while true; do
 
     case "${VMQ_MODE:-dry-run}" in
         real)
-            /home/tana/VM-Quarantine/.venv/bin/python \
+            "$BASE_DIR/.venv/bin/python" \
                 src/compliance_controller.py \
                 --fetch --notify --apply-quarantine || \
                 echo "[VM QUARANTINE] Controllo reale non riuscito"
             ;;
         dry-run)
-            /home/tana/VM-Quarantine/.venv/bin/python \
+            "$BASE_DIR/.venv/bin/python" \
                 src/compliance_controller.py --fetch --notify || \
                 echo "[VM QUARANTINE] Controllo DRY RUN non riuscito"
             ;;

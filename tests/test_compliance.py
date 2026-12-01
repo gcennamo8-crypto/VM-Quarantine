@@ -2,6 +2,7 @@ import copy
 import json
 import sys
 import unittest
+from unittest.mock import patch
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -29,6 +30,18 @@ class TestComplianceValidation(unittest.TestCase):
         )
 
     def setUp(self):
+        target = {
+            "vm_id": "02952f12-af9a-44f5-87a8-15d3412e599e",
+            "vm_name": "vm-security-compliance",
+        }
+
+        patcher = patch(
+            "compliance_controller.load_target",
+            return_value=target
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
         self.report = copy.deepcopy(self.reference)
         self.report["timestamp"] = (
             datetime.now(timezone.utc).isoformat()
