@@ -2,6 +2,8 @@
 
 VMQ_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
+# Permette di gestire i servizi systemd utilizzando
+# l'utente dedicato al monitoraggio.
 function vmq_userctl {
     local uid
     uid="$(id -u "$VMQ_RUNTIME_USER")"
@@ -12,6 +14,9 @@ function vmq_userctl {
         systemctl --user "$@"
 }
 
+# Verifica i requisiti necessari per l'installazione del plugin,
+# controllando l'utente dedicato, la disponibilità di Horizon
+# e installando i pacchetti necessari.
 function vmq_pre_install {
     echo_summary "VM Quarantine: checking prerequisites"
 
@@ -28,6 +33,8 @@ function vmq_pre_install {
     install_package python3-venv openssh-client
 }
 
+# Crea l'ambiente virtuale Python, installa le dipendenze,
+# crea le directory necessarie e installa il gestore privilegiato.
 function vmq_install {
     echo_summary "VM Quarantine: installing dependencies"
 
@@ -45,6 +52,8 @@ function vmq_install {
         --apply
 }
 
+# Crea la directory per lo stato delle notifiche,
+# configura i servizi systemd e integra il plugin in Horizon.
 function vmq_configure {
     echo_summary "VM Quarantine: configuring services and Horizon"
 
@@ -61,6 +70,9 @@ function vmq_configure {
         "${HORIZON_DIR:-$DEST/horizon}" --apply
 }
 
+# Avvia i servizi Agent e Control e riavvia Apache.
+# Mantiene il Monitor disattivato fino alla configurazione
+# della macchina virtuale da monitorare.
 function vmq_start {
     echo_summary "VM Quarantine: starting support services"
 
@@ -85,6 +97,8 @@ function vmq_start {
     echo_summary "VM Quarantine: target setup required before monitoring"
 }
 
+# Arresta i servizi Agent, Monitor e Control
+# durante la disattivazione di OpenStack.
 function vmq_stop {
     echo_summary "VM Quarantine: stopping services"
 
@@ -94,6 +108,8 @@ function vmq_stop {
         vm-quarantine-agent.service || true
 }
 
+# Disabilita i servizi systemd e rimuove i collegamenti
+# del plugin con Horizon, preservando i backup dei Security Group.
 function vmq_clean {
     echo_summary "VM Quarantine: cleaning integration"
 
