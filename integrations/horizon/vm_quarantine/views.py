@@ -24,7 +24,7 @@ REPORT_PATH = Path(
 
 COMPUTE_PERMISSION = "openstack.services.compute"
 
-
+# Comunica con il servizio di controllo tramite Unix Socket
 def send_control_command(action):
     """Comunica con il servizio locale VM Quarantine."""
 
@@ -69,7 +69,8 @@ def send_control_command(action):
             ),
         }
 
-
+# Visualizza il pannello VM Quarantine soltanto
+# agli utenti autenticati e autorizzati.
 class IndexView(LoginRequiredMixin, TemplateView):
     template_name = "vm_quarantine/index.html"
 
@@ -79,7 +80,8 @@ class IndexView(LoginRequiredMixin, TemplateView):
 
         return super().dispatch(request, *args, **kwargs)
 
-
+# Recupera lo stato del servizio di monitoraggio
+# e lo restituisce alla dashboard Horizon.
 @login_required
 @permission_required(COMPUTE_PERMISSION, raise_exception=True)
 @require_GET
@@ -119,7 +121,8 @@ def monitor_stop(request):
 
 TARGET_FILE = "/etc/vm-quarantine-target.json"
 
-
+# Recupera l'UUID della VM autorizzata da un file
+# di configurazione protetto, verificandone la sicurezza.
 def expected_vm_id():
     fd = os.open(
         TARGET_FILE,
@@ -203,7 +206,8 @@ def monitor_report(request):
             "message": "Impossibile leggere il report",
         }, status=503)
 
-
+# Interroga Neutron per individuare le VM in quarantena,
+# verificando i Security Group associati alle loro porte.
 @login_required
 @permission_required(COMPUTE_PERMISSION, raise_exception=True)
 @require_GET
