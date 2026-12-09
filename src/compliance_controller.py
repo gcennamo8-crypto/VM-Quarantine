@@ -446,7 +446,8 @@ def clear_notification_state(vm_id):
             "[STATO] VM conforme: stato notifiche azzerato."
         )
 
-
+# Analizza il report di conformità e individua eventuali violazioni
+# critiche che richiedono l'applicazione della quarantena.
 def analyze_report(
     report,
     notify=False,
