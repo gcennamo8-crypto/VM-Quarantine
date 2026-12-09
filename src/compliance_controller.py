@@ -30,7 +30,7 @@ from target_config import load_target
 POLICY_FILE = BASE_DIR / "config" / "ssh-policies.yaml"
 NOTIFICATION_LOCK = STATE_DIR / ".notification.lock"
 
-
+#recupera il report tramite SSH
 def fetch_report():
     ssh_auth_sock = os.environ.get("SSH_AUTH_SOCK")
 
@@ -98,7 +98,7 @@ def fetch_report():
 
     return json.loads(result.stdout)
 
-
+#verifica le validità e la coerenza del report
 def validate_report(report):
     if not isinstance(report, dict):
         raise ValueError("Report JSON non valido")
