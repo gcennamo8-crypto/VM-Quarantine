@@ -4,7 +4,7 @@ import yaml
 BASE_DIR = Path(__file__).resolve().parent.parent
 POLICY_FILE = BASE_DIR / "config" / "ssh-policies.yaml"
 
-
+#Carica le politiche dal file YAML
 def load_policies():
     with POLICY_FILE.open("r", encoding="utf-8") as file:
         config = yaml.safe_load(file)
@@ -14,7 +14,7 @@ def load_policies():
 
     return config["policies"]
 
-
+#Confronta i valori e determina il risultato
 def evaluate_policies(ssh_settings):
     policies = load_policies()
     results = {}
