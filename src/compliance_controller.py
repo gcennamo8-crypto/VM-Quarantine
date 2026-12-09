@@ -484,7 +484,7 @@ def analyze_report(
 
         for violation in critical_violations:
             print(f"- {violation['policy_id']}")
-
+#controllo della provenienza del report che non sia fornito manualemente
         if not trusted_source:
             print(
                 "[SICUREZZA] Report stdin: "
