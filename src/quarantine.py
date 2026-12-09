@@ -27,7 +27,8 @@ def connect():
     conn.authorize()
     return conn
 
-
+# Recupera e verifica le risorse OpenStack:
+# VM, Security Group di quarantena e porte Neutron associate.
 def get_resources(conn, vm_identifier):
     vm = conn.compute.find_server(vm_identifier)
 
@@ -48,7 +49,8 @@ def get_resources(conn, vm_identifier):
 
     return vm, group, ports
 
-
+# Mostra lo stato della VM e i Security Group
+# associati alle sue porte Neutron.
 def show_status(conn, vm_identifier):
     vm, group, ports = get_resources(conn, vm_identifier)
     print(f"VM: {vm.name}")
@@ -58,7 +60,8 @@ def show_status(conn, vm_identifier):
     for port in ports:
         print(f"\nPorta: {port.id}")
         print(f"Security Groups: {port.security_group_ids}")
-
+# Verifica che le regole del Security Group di quarantena
+# rispettino le politiche di isolamento configurate.
 def validate_quarantine_group(conn, group):
     config = CONFIG["quarantine"]
     policy = config["policy"]
@@ -95,7 +98,8 @@ def validate_quarantine_group(conn, group):
 
     print("Security Group verificato: nessuna regola non autorizzata")
 
-
+# Recupera le risorse della VM, verifica le condizioni
+# di sicurezza e prepara le operazioni di quarantena.
 def quarantine(conn, vm_identifier, dry_run=False):
     vm, group, ports = get_resources(conn, vm_identifier)
 
@@ -134,7 +138,8 @@ def quarantine(conn, vm_identifier, dry_run=False):
         print(f"Porta: {port.id}")
         print(f"Security Groups attuali: {current}")
         print(f"Nuovo Security Group: {group.id}")
-
+# In modalità DRY-RUN mostra le modifiche previste
+# senza creare il file di backup o modificare i Security Group.
     if dry_run:
         print("\n[DRY RUN] Nessuna modifica effettuata.")
         return
@@ -185,7 +190,9 @@ def quarantine(conn, vm_identifier, dry_run=False):
 
 
 
-
+# Recupera i Security Group originali dal backup,
+# verifica la corrispondenza delle porte Neutron
+# e gestisce il ripristino della configurazione originale.
 def restore(conn, vm_identifier, dry_run=False):
     vm, group, ports = get_resources(conn, vm_identifier)
     backup_file = get_backup_file(vm.id)
