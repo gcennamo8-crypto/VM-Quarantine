@@ -9,7 +9,9 @@ import openstack
 TARGET_FILE = Path("/etc/vm-quarantine-target.json")
 BACKUP_DIR = Path("/var/lib/vm-quarantine")
 
-
+# Legge e valida la configurazione protetta,
+# recuperando gli UUID della VM, della porta Neutron
+# e del Security Group di quarantena.
 def load_target():
     from uuid import UUID
     import stat
@@ -32,7 +34,8 @@ def load_target():
     )
 
 
-
+# Verifica l'identità della VM, la corrispondenza
+# della porta Neutron e l'abilitazione della Port Security.
 def get_port(conn, VM_ID, PORT_ID):
     port = conn.network.get_port(PORT_ID)
 
@@ -62,7 +65,7 @@ def main():
 
     port = get_port(conn, VM_ID, PORT_ID)
     current = set(port.security_group_ids or [])
-
+# Verifica lo stato attuale della quarantena.
     if args.action == "status":
         print("VM:", VM_ID)
         print("Security Group:", sorted(current))
@@ -78,7 +81,8 @@ def main():
 
         print("Stato:", status)
         return
-
+# Applica la quarantena dopo aver verificato
+# lo stato iniziale e l'assenza di regole nel gruppo di quarantena.
     if args.action == "quarantine":
         if BACKUP.exists():
             raise RuntimeError("Backup gia presente")
@@ -95,7 +99,8 @@ def main():
         ))
         if rules:
             raise RuntimeError("Il gruppo contiene regole")
-
+# Crea e salva un backup protetto dei Security Group originali
+# per consentire il successivo ripristino.
         backup = {
             "vm_id": VM_ID,
             "port_id": PORT_ID,
@@ -111,7 +116,8 @@ def main():
             json.dump(backup, file)
             file.flush()
             os.fsync(file.fileno())
-
+# Sostituisce i Security Group originali con quello di quarantena
+# e verifica la corretta applicazione dell'operazione.
         conn.network.update_port(
             PORT_ID,
             security_groups=[QUARANTINE_SG]
@@ -140,7 +146,8 @@ def main():
 
     if current != {QUARANTINE_SG}:
         raise RuntimeError("Stato inatteso: ripristino rifiutato")
-
+# Ripristina i Security Group originali, verifica l'operazione
+# ed elimina il backup soltanto dopo il successo del ripristino.
     conn.network.update_port(
         PORT_ID,
         security_groups=original
