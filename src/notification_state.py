@@ -3,12 +3,13 @@ import os
 import tempfile
 from pathlib import Path
 
-
+# Definisce il percorso del file JSON in cui vengono
+# memorizzate le informazioni sulle notifiche gia' inviate.
 BASE_DIR = Path(__file__).resolve().parent.parent
 STATE_DIR = BASE_DIR / "state"
 STATE_FILE = STATE_DIR / "notification_state.json"
 
-
+# Recupera e valida lo stato delle notifiche precedentemente inviate.
 def load_notification_state():
     if not STATE_FILE.exists():
         return {}
@@ -21,7 +22,8 @@ def load_notification_state():
 
     return data
 
-
+# Salva lo stato aggiornato delle notifiche attraverso
+# un file temporaneo e una sostituzione atomica.
 def save_notification_state(state):
     if not isinstance(state, dict):
         raise ValueError("Stato notifiche non valido")
@@ -51,7 +53,8 @@ def save_notification_state(state):
         if temporary_path is not None:
             temporary_path.unlink(missing_ok=True)
 
-
+# Estrae e ordina gli identificativi delle politiche critiche
+# violate per riconoscere le violazioni gia' notificate.
 def get_violation_signature(critical_violations):
     return sorted(
         violation["policy_id"]
