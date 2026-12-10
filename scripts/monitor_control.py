@@ -9,7 +9,8 @@ import struct
 import subprocess
 from pathlib import Path
 
-
+# Definisce il percorso del Socket Unix, il servizio
+# di monitoraggio e l'utente autorizzato a inviare richieste.
 SOCKET_PATH = Path(
     "/run/vm-quarantine-control/control.sock"
 )
@@ -17,7 +18,8 @@ SOCKET_PATH = Path(
 MONITOR_SERVICE = "vm-quarantine-monitor.service"
 AUTHORIZED_UID = pwd.getpwnam("stack").pw_uid
 
-
+# Esegue i comandi systemd per gestire
+# il servizio di monitoraggio.
 def service_command(action):
     command = [
         "systemctl",
@@ -36,8 +38,9 @@ def service_command(action):
 
     return result
 
-
+# Riceve e gestisce le richieste provenienti da Horizon.
 def handle_request(connection):
+    # Verifica l'identita' del processo connesso al Socket Unix.
     credentials = connection.getsockopt(
         socket.SOL_SOCKET,
         socket.SO_PEERCRED,
@@ -48,7 +51,8 @@ def handle_request(connection):
 
     if uid != AUTHORIZED_UID:
         raise PermissionError("Utente non autorizzato")
-
+    # Riceve, decodifica e valida la richiesta JSON,
+    # verificando che l'azione richiesta sia consentita.
     connection.settimeout(5)
     data = connection.recv(1024)
 
@@ -61,7 +65,8 @@ def handle_request(connection):
 
     if action not in ("start", "stop", "status", "restore"):
         raise ValueError("Azione non consentita")
-
+    # Recupera lo stato e la modalita' di funzionamento
+    # del servizio di monitoraggio.
     if action == "status":
         result = service_command("is-active")
 
@@ -99,6 +104,9 @@ def handle_request(connection):
             ),
             "mode": mode,
         }
+    # Gestisce il ripristino della VM, verificando lo stato
+    # di quarantena, arrestando il monitoraggio e richiamando
+    # run_manager.sh. Infine verifica il successo del ripristino.   
     elif action == "restore":
         manager = [
             "sudo", "-n",
@@ -179,7 +187,8 @@ def handle_request(connection):
         json.dumps(response).encode("utf-8")
     )
 
-
+# Crea e configura il server Unix Socket,
+# rimanendo in ascolto delle richieste provenienti da Horizon.
 def main():
     if not SOCKET_PATH.parent.is_dir():
         raise RuntimeError(
