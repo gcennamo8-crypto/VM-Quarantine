@@ -12,7 +12,8 @@ EMAIL_CONFIG_FILE = Path(
     Path.home() / ".config/vm-quarantine/email.env"
 )
 
-
+# Legge il file di configurazione e recupera
+# le informazioni necessarie per l'invio delle email.
 def load_email_config():
     config = {}
 
@@ -42,7 +43,8 @@ def load_email_config():
 
     return config
 
-
+# Genera il messaggio di notifica, recupera le credenziali
+# e gestisce l'invio dell'email attraverso Apprise.
 def send_notification(event, vm_name, message):
     timestamp = datetime.now().astimezone().strftime(
         "%Y-%m-%d %H:%M:%S %z"
@@ -86,7 +88,7 @@ def send_notification(event, vm_name, message):
         if not notifier.add(url):
             print("[EMAIL] Configurazione Apprise non valida.")
             return False
-
+# Invia la notifica email e verifica l'esito dell'operazione.
         sent = notifier.notify(
             title=f"VM Quarantine - {event}",
             body=notification,
@@ -106,7 +108,7 @@ def send_notification(event, vm_name, message):
         )
         return False
 
-
+# Permette di testare direttamente il sistema di notifiche.
 if __name__ == "__main__":
     result = send_notification(
         event="TEST_NOTIFICATION",
