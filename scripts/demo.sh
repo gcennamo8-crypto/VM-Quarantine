@@ -4,7 +4,8 @@
 # START, STOP e RESTORE rimangono operazioni da eseguire su Horizon.
 
 set -Eeuo pipefail
-
+# Recupera la configurazione della VM da monitorare
+# attraverso target_config.py e inizializza le variabili della demo.
 BASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 TARGET_VALUES="$(
@@ -38,6 +39,8 @@ err() { printf 'ERRORE: %s\n' "$*" >&2; }
 line() { printf '%s\n' '------------------------------------------------------------'; }
 pause() { read -r -p 'Premi INVIO per tornare al menu...' _ || true; }
 
+# Stabilisce la connessione SSH con la VM Debian
+# e richiama il Compliance Agent per ottenere il report.
 # Non chiediamo mai la passphrase e non mostriamo il contenuto della chiave.
 remote() {
   sudo -n /usr/sbin/ip netns exec "$NETNS" \
@@ -51,7 +54,8 @@ remote() {
     "vm-monitor@$VM_IP" \
     "sudo -n /opt/vm-quarantine-agent/run_agent.sh"
 }
-
+# Definisce le funzioni di supporto per verificare
+# lo stato della quarantena e del servizio di monitoraggio.
 manager_status() { sudo -n "$MANAGER" status; }
 
 quarantine_state() {
@@ -105,7 +109,8 @@ report_status() {
   local report="$1"
   python3 -c 'import json,sys; print(json.load(sys.stdin)["status"])' <<< "$report"
 }
-
+# FASE 1: Esegue i controlli preliminari verificando
+# lo stato della VM, del monitoraggio e dello SSH Agent.
 preflight() {
   say '=== PREPARAZIONE E STATO INIZIALE ==='
   say "VM: $VM_NAME ($VM_IP)"
@@ -125,7 +130,8 @@ preflight() {
   say 'Test accesso Debian:'
   read_report
 }
-
+# FASE 2: Recupera e visualizza il report di conformita'
+# generato dal Compliance Agent.
 show_report() {
   local report
   say '=== REPORT DEL COMPLIANCE AGENT ==='
@@ -133,7 +139,8 @@ show_report() {
   report="$(read_report)" || return 1
   python3 -m json.tool <<< "$report"
 }
-
+# FASE 3: Guida l'utente nell'avvio del monitoraggio
+# attraverso Horizon e verifica che il servizio sia attivo.
 start_horizon() {
   say '=== AVVIA MONITORAGGIO DA HORIZON ==='
   require_real_mode || return 1
@@ -152,7 +159,8 @@ start_horizon() {
     return 1
   fi
 }
-
+# FASE 4: Visualizza i log del monitoraggio
+# e verifica lo stato della quarantena attraverso Neutron.
 show_logs_state() {
   say '=== LOG MONITORAGGIO (inclusi timestamp) ==='
   journalctl --user -u "$SERVICE" -n 55 --no-pager || true
@@ -160,9 +168,9 @@ show_logs_state() {
   manager_status
 }
 
-# Cambia solo il file dedicato alla demo. Richiede il valore precedente atteso;
-# se la modifica non supera sshd -t o il reload, tenta il ripristino.
-# I comandi sudo sono quelli gia' verificati nella demo (tee, sshd, systemctl).
+# Guida l'amministratore nella modifica manuale
+# della politica SSH-03 sulla VM Debian,
+# senza ricaricare il servizio SSH.
 change_guest_policy() {
   local previous="$1" next="$2"
 
@@ -177,7 +185,9 @@ change_guest_policy() {
   confirm_word 'FATTO' 'Confermi la modifica della configurazione?'
 }
 
-
+# FASE 5: Guida l'introduzione controllata di una violazione
+# della politica SSH-03 per verificare l'applicazione
+# automatica della quarantena in modalita' REAL.
 introduce_violation() {
   say '=== SIMULAZIONE DELLA VIOLAZIONE SSH-03 ==='
   require_real_mode || return 1
@@ -201,7 +211,8 @@ introduce_violation() {
   say 'Violazione introdotta. Non fermare il monitor: al controllo successivo dovrebbe isolare la VM.'
   say 'Usa la voce 4 per osservare log, notifica e Security Group.'
 }
-
+# FASE 6: Guida l'arresto del monitoraggio attraverso
+# Horizon e verifica che il servizio non sia piu' attivo.
 stop_horizon() {
   say '=== STOP MONITORAGGIO DA HORIZON ==='
   say "Apri $HORIZON_URL e premi STOP."
@@ -213,7 +224,8 @@ stop_horizon() {
   say 'OK: monitor inattivo. STOP non rimuove la quarantena.'
   manager_status
 }
-
+# FASE 7: Guida il ripristino della VM attraverso Horizon
+# e verifica la rimozione della quarantena.
 restore_horizon() {
   say '=== RESTORE DEL SECURITY GROUP DA HORIZON ==='
   require_inactive || return 1
@@ -230,7 +242,8 @@ restore_horizon() {
   say 'OK: Security Group originale ripristinato.'
   say "ATTENZIONE: SSH-03 e' ancora violata; correggi con la voce 8."
 }
-
+# FASE 8: Guida la correzione manuale della violazione
+# SSH-03 e verifica che la VM sia nuovamente conforme.
 correct_policy() {
   say '=== RIPRISTINO SSH-03: PermitRootLogin no ==='
   require_inactive || return 1
@@ -248,7 +261,8 @@ correct_policy() {
     return 1
   fi
 }
-
+# FASE 9: Verifica che il monitoraggio sia inattivo,
+# la VM non sia in quarantena e il report sia COMPLIANT.
 final_check() {
   say '=== VERIFICA FINALE DELLA DEMO ==='
   if monitor_active; then
@@ -266,7 +280,8 @@ final_check() {
   manager_status
   say 'RISULTATO: monitor inattivo, SG originale, Debian COMPLIANT.'
 }
-
+# Mostra il menu interattivo contenente
+# le nove fasi della dimostrazione.
 menu() {
   line
   cat <<'MENU'
@@ -285,7 +300,8 @@ menu() {
 MENU
   line
 }
-
+# Verifica i requisiti iniziali per l'esecuzione della demo
+# e gestisce la selezione delle operazioni attraverso il menu.
 main() {
   if [[ "$(id -un)" != "$HOST_USER" ]]; then
     err "Esegui come utente $HOST_USER sull'host Ubuntu (non con sudo)."
