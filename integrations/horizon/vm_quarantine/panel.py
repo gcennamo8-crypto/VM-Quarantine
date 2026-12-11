@@ -1,3 +1,6 @@
+# Definisce il pannello VM Quarantine in Horizon,
+# specificandone il nome, l'identificativo e i permessi
+# necessari per accedervi.
 from django.utils.translation import gettext_lazy as _
 
 import horizon
