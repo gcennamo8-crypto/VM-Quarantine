@@ -1,3 +1,5 @@
+# Registra il pannello VM Quarantine nell'interfaccia
+# Horizon, all'interno del dashboard Project e del gruppo Compute.
 PANEL = "vm_quarantine"
 
 PANEL_DASHBOARD = "project"
